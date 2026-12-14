@@ -8,14 +8,14 @@ import { SiteHeader } from '@/components/layout/SiteHeader'
 import { Alert } from '@/components/ui/Alert'
 import { Spinner } from '@/components/ui/Spinner'
 import { paths } from '@/config/routes'
+import { TicketsPanel } from '@/features/bookings/components/TicketsPanel'
 import { eventsApi } from '@/features/events/api/events.api'
 import { ArtistAvatar } from '@/features/events/components/ArtistAvatar'
-import type { Artist, EventSummary, TicketType } from '@/features/events/types'
+import type { Artist, EventSummary } from '@/features/events/types'
 import { categories } from '@/features/events/utils/categories'
-import { formatAddress, formatPrice, lowestPrice, seatsLeft } from '@/features/events/utils/format'
+import { formatAddress } from '@/features/events/utils/format'
 import { useResource } from '@/hooks/useResource'
 import { ApiError } from '@/lib/api-client'
-import { cn } from '@/lib/cn'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -34,12 +34,6 @@ const longDate = new Intl.DateTimeFormat(undefined, {
 const timeOnly = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' })
 const dayNumber = new Intl.DateTimeFormat(undefined, { day: '2-digit' })
 const monthShort = new Intl.DateTimeFormat(undefined, { month: 'short' })
-
-const tierLabels: Record<TicketType['type'], string> = {
-  GENERAL: 'General',
-  PREMIUM: 'Premium',
-  VIP: 'VIP',
-}
 
 function duration(start: Date, end: Date) {
   const minutes = Math.round((end.getTime() - start.getTime()) / 60000)
@@ -96,7 +90,7 @@ export function EventDetailsPage() {
           ) : event.status === 'error' ? (
             <Alert>We couldn&apos;t load this event. Please try again.</Alert>
           ) : (
-            <EventDetails event={event.data} />
+            <EventDetails event={event.data} onBooked={event.reload} />
           )}
         </div>
       </main>
@@ -104,7 +98,7 @@ export function EventDetailsPage() {
   )
 }
 
-function EventDetails({ event }: { event: EventSummary }) {
+function EventDetails({ event, onBooked }: { event: EventSummary; onBooked: () => void }) {
   const category = categories[event.eventCategory]
   const CategoryIcon = category.icon
   const start = new Date(event.startDateTime)
@@ -209,7 +203,7 @@ function EventDetails({ event }: { event: EventSummary }) {
 
       {/* Tickets */}
       <motion.aside {...rise(0.2)} className="lg:sticky lg:top-6 lg:self-start">
-        <TicketsPanel event={event} />
+        <TicketsPanel event={event} onBooked={onBooked} />
       </motion.aside>
     </div>
   )
@@ -258,82 +252,6 @@ function ArtistRow({ artist }: { artist: Artist }) {
         </p>
         {artist.bio && <p className="mt-2 text-sm leading-relaxed text-paper/60">{artist.bio}</p>}
       </div>
-    </div>
-  )
-}
-
-function TicketsPanel({ event }: { event: EventSummary }) {
-  const tiers = [...event.ticketTypes].sort((a, b) => Number(a.price) - Number(b.price))
-  const price = lowestPrice(event)
-  const seats = seatsLeft(event)
-
-  return (
-    <div className="rounded-2xl border border-paper/10 bg-ink-900 p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-[28px] leading-none text-paper">Tickets</h2>
-        {tiers.length > 0 && (
-          <p className="text-sm text-paper/55">
-            {price === 0 ? 'Free' : price !== null && `from ${formatPrice(price)}`}
-          </p>
-        )}
-      </div>
-
-      {tiers.length === 0 ? (
-        <p className="mt-4 text-sm text-paper/50">Tickets haven&apos;t been released yet.</p>
-      ) : (
-        <ul className="mt-5 space-y-2.5">
-          {tiers.map((tier, i) => {
-            const left = tier.availableSeatCount ?? 0
-            const soldOut = left === 0
-            const pct = tier.seatCount ? (left / tier.seatCount) * 100 : 0
-            return (
-              <motion.li
-                key={tier.type}
-                initial={{ opacity: 0, x: 12 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.4, delay: 0.3 + i * 0.07, ease }}
-                className={cn(
-                  'rounded-xl border p-4',
-                  soldOut ? 'border-paper/[0.06] opacity-60' : 'border-paper/10 bg-paper/[0.02]',
-                )}
-              >
-                <div className="flex items-baseline justify-between gap-3">
-                  <p className="font-medium text-paper">{tierLabels[tier.type] ?? tier.type}</p>
-                  <p className="text-lg font-semibold tracking-tight text-paper tabular-nums">
-                    {Number(tier.price) === 0 ? 'Free' : formatPrice(Number(tier.price))}
-                  </p>
-                </div>
-                <div className="mt-3 flex items-center gap-3">
-                  <div className="h-1 flex-1 overflow-hidden rounded-full bg-paper/10">
-                    <motion.div
-                      className={cn('h-full rounded-full', pct < 20 ? 'bg-brand' : 'bg-paper/60')}
-                      initial={{ width: 0 }}
-                      animate={{ width: `${pct}%` }}
-                      transition={{ duration: 0.8, delay: 0.4 + i * 0.07, ease }}
-                    />
-                  </div>
-                  <p
-                    className={cn(
-                      'font-mono text-[11px] whitespace-nowrap tabular-nums',
-                      soldOut ? 'text-signal' : 'text-paper/45',
-                    )}
-                  >
-                    {soldOut
-                      ? 'Sold out'
-                      : `${left.toLocaleString()} of ${tier.seatCount.toLocaleString()} left`}
-                  </p>
-                </div>
-              </motion.li>
-            )
-          })}
-        </ul>
-      )}
-
-      {tiers.length > 0 && (
-        <p className="mt-5 border-t border-paper/10 pt-4 label-mono text-paper/40">
-          {seats === 0 ? 'This event is sold out' : `${seats.toLocaleString()} seats left in total`}
-        </p>
-      )}
     </div>
   )
 }
