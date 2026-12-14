@@ -5,6 +5,7 @@ public enum BookingStatus {
     PAYMENT_PENDING,
     PAYMENT_SUCCESS,
     PAYMENT_FAILED,
+    SEAT_CONFLICT,
     CANCELLED,
     REFUNDED
 }

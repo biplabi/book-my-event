@@ -11,6 +11,7 @@ import com.bookmyevent.booking_service.feign.PaymentServiceClient;
 import com.bookmyevent.booking_service.repository.BookingRepository;
 import com.bookmyevent.booking_service.requestDto.BookingRequestDto;
 import com.bookmyevent.booking_service.requestDto.PaymentRequestDto;
+import com.bookmyevent.booking_service.requestDto.SeatReservationDto;
 import com.bookmyevent.booking_service.requestDto.TicketRequestDto;
 import com.bookmyevent.booking_service.responseDto.*;
 import com.bookmyevent.booking_service.service.BookingService;
@@ -57,8 +58,13 @@ public class BookingServiceImpl implements BookingService {
         PaymentResponseDto paymentResonseDto = initiatePayment(booking);
 
         if(null != paymentResonseDto && "SUCCESS".equals(paymentResonseDto.getPaymentStatus())) {
-            booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
-            booking.setPaymentReference(paymentResonseDto.getTransactionId());
+            eventServiceClient.decreaseBookedSeats(requestDto.getEventId(), toReservationDto(requestDto.getTickets()));
+            try {
+                booking.setPaymentReference(paymentResonseDto.getTransactionId());
+                booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
+            }catch (Exception e) {
+                booking.setStatus(BookingStatus.SEAT_CONFLICT);
+            }
         } else {
             booking.setStatus(BookingStatus.PAYMENT_FAILED);
         }
@@ -126,5 +132,15 @@ public class BookingServiceImpl implements BookingService {
             log.error("Payment initiation failed for booking id: {}", booking.getId(), ex);
             return null;
         }
+    }
+
+    private List<SeatReservationDto> toReservationDto(List<TicketRequestDto> tickets) {
+        return tickets.stream()
+                .map(ticket -> {
+                    return SeatReservationDto.builder()
+                            .type(ticket.getTicketType())
+                            .quantity(ticket.getQuantity())
+                            .build();
+                }).toList();
     }
 }

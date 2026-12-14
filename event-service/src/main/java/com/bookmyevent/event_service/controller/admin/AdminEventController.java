@@ -1,6 +1,7 @@
 package com.bookmyevent.event_service.controller.admin;
 
 import com.bookmyevent.event_service.requestDto.CreateEventRequestDto;
+import com.bookmyevent.event_service.requestDto.SeatReservationDto;
 import com.bookmyevent.event_service.requestDto.UpdateEventStatusRequestDto;
 import com.bookmyevent.event_service.responseDto.ApiResponse;
 import com.bookmyevent.event_service.responseDto.EventResponseDto;
@@ -44,5 +45,11 @@ public class AdminEventController {
         EventResponseDto responseDto = eventService.updateEventStatus(id, requestDto.getStatus());
 
         return ResponseEntity.ok(new ApiResponse<>(true, "Event status updated to " + requestDto.getStatus(), responseDto));
+    }
+
+    @PostMapping("/{eventId}/decreaseSeats")
+    public ResponseEntity<Void> decreaseBookedSeats(@PathVariable Long eventId, @Valid @RequestBody List<SeatReservationDto> tickets) {
+        eventService.decreaseSeats(eventId, tickets);
+        return ResponseEntity.ok().build();
     }
 }

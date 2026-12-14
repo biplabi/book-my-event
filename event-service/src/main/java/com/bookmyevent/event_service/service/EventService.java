@@ -2,7 +2,9 @@ package com.bookmyevent.event_service.service;
 
 import com.bookmyevent.event_service.enums.EventStatus;
 import com.bookmyevent.event_service.requestDto.CreateEventRequestDto;
+import com.bookmyevent.event_service.requestDto.SeatReservationDto;
 import com.bookmyevent.event_service.responseDto.EventResponseDto;
+import jakarta.transaction.Transactional;
 
 import java.util.List;
 
@@ -22,4 +24,6 @@ public interface EventService {
     EventResponseDto getEventById(Long id);
 
     EventResponseDto updateEventStatus(Long id, EventStatus status);
+
+    void decreaseSeats(Long eventId, List<SeatReservationDto> dto);
 }

@@ -13,6 +13,7 @@ import com.bookmyevent.event_service.repository.ArtistRepository;
 import com.bookmyevent.event_service.repository.EventRepository;
 import com.bookmyevent.event_service.repository.VenueRepository;
 import com.bookmyevent.event_service.requestDto.CreateEventRequestDto;
+import com.bookmyevent.event_service.requestDto.SeatReservationDto;
 import com.bookmyevent.event_service.requestDto.TicketTypeRequestDto;
 import com.bookmyevent.event_service.responseDto.ArtistResponseDto;
 import com.bookmyevent.event_service.responseDto.EventResponseDto;
@@ -130,6 +131,20 @@ public class EventServiceImpl implements EventService {
 
         event.setStatus(status);
         return toResponseDto(eventRepository.save(event));
+    }
+
+    @Transactional
+    @Override
+    public void decreaseSeats(Long eventId, List<SeatReservationDto> tickets) {
+        for(SeatReservationDto ticket : tickets) {
+            int updated = eventRepository.decreaseAvailableSeats(eventId,
+                    ticket.getType().name(),
+                    ticket.getQuantity());
+            if(updated == 0) {
+                throw new InsufficientSeatCapacityException(
+                        "Not enough seats available for " + ticket.getType());
+            }
+        }
     }
 
     private void validateEventRequestDto(CreateEventRequestDto requestDto) {
