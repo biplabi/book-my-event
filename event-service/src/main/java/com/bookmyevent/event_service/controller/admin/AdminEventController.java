@@ -52,4 +52,10 @@ public class AdminEventController {
         eventService.decreaseSeats(eventId, tickets);
         return ResponseEntity.ok().build();
     }
+
+    @PostMapping("/{eventId}/increaseSeats")
+    public ResponseEntity<Void> increaseBookedSeats(@PathVariable Long eventId, @Valid @RequestBody List<SeatReservationDto> tickets) {
+        eventService.increaseSeats(eventId, tickets);
+        return ResponseEntity.ok().build();
+    }
 }

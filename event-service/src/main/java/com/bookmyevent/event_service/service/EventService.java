@@ -26,4 +26,6 @@ public interface EventService {
     EventResponseDto updateEventStatus(Long id, EventStatus status);
 
     void decreaseSeats(Long eventId, List<SeatReservationDto> dto);
+
+    void increaseSeats(Long eventId, List<SeatReservationDto> dto);
 }

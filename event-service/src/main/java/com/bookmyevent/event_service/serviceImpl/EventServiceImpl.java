@@ -22,6 +22,7 @@ import com.bookmyevent.event_service.service.ArtistService;
 import com.bookmyevent.event_service.service.EventService;
 import com.bookmyevent.event_service.service.VenueService;
 import jakarta.transaction.Transactional;
+import lombok.extern.slf4j.Slf4j;
 import org.modelmapper.ModelMapper;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 
+@Slf4j
 @Service
 public class EventServiceImpl implements EventService {
 
@@ -143,6 +145,19 @@ public class EventServiceImpl implements EventService {
             if(updated == 0) {
                 throw new InsufficientSeatCapacityException(
                         "Not enough seats available for " + ticket.getType());
+            }
+        }
+    }
+
+    @Override
+    @Transactional
+    public void increaseSeats(Long eventId, List<SeatReservationDto> tickets) {
+        for (SeatReservationDto ticket : tickets) {
+            int updated = eventRepository.increaseAvailableSeats(
+                    eventId, ticket.getType().name(), ticket.getQuantity());
+            if (updated == 0) {
+                log.warn("Seat release skipped: eventId={}, type={}, qty={}",
+                        eventId, ticket.getType(), ticket.getQuantity());
             }
         }
     }

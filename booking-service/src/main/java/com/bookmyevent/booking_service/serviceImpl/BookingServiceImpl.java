@@ -54,19 +54,33 @@ public class BookingServiceImpl implements BookingService {
                 .status(BookingStatus.PAYMENT_PENDING)
                 .build();
         booking = bookingRepository.save(booking);
+        List<SeatReservationDto> seats = toReservationDto(requestDto.getTickets());
+
+        try {
+            eventServiceClient.decreaseBookedSeats(requestDto.getEventId(), seats);
+        } catch (FeignException ex) {
+            log.warn("The seat reservation failed for booking id: " + booking.getId(), ex);
+            booking.setStatus(BookingStatus.SEAT_CONFLICT);
+            booking = bookingRepository.save(booking);
+            return modelMapper.map(booking, BookingResponseDto.class);   // no payment
+        }
 
         PaymentResponseDto paymentResonseDto = initiatePayment(booking);
-
-        if(null != paymentResonseDto && "SUCCESS".equals(paymentResonseDto.getPaymentStatus())) {
-            eventServiceClient.decreaseBookedSeats(requestDto.getEventId(), toReservationDto(requestDto.getTickets()));
-            try {
-                booking.setPaymentReference(paymentResonseDto.getTransactionId());
-                booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
-            }catch (Exception e) {
-                booking.setStatus(BookingStatus.SEAT_CONFLICT);
-            }
+        if(null == paymentResonseDto) {
+            // unknown outcome (timeout/5xx): keep seats held, leave PAYMENT_PENDING for reconciliation
+            log.warn("Payment outcome is unknown for booking id: " + booking.getId());
+        } else if ("SUCCESS".equals(paymentResonseDto.getPaymentStatus())) {
+            booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
+            booking.setPaymentReference(paymentResonseDto.getTransactionId());
+            booking = bookingRepository.save(booking);
+            return modelMapper.map(booking, BookingResponseDto.class);
         } else {
             booking.setStatus(BookingStatus.PAYMENT_FAILED);
+            try {
+                eventServiceClient.increaseBookedSeats(requestDto.getEventId(), seats);
+            } catch (Exception ex) {
+                log.warn("Seat release failed for booking id: " + booking.getId(), ex);
+            }
         }
 
         booking = bookingRepository.save(booking);

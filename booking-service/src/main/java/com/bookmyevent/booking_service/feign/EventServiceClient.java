@@ -20,5 +20,8 @@ public interface EventServiceClient {
     ApiResponse<EventResponseDto> getEventById(@PathVariable Long id);
 
     @PostMapping("/admin/events/{eventId}/decreaseSeats")
-    ResponseEntity<Void> decreaseBookedSeats(@PathVariable Long eventId, @RequestBody List<SeatReservationDto> tickets);
+    void decreaseBookedSeats(@PathVariable Long eventId, @RequestBody List<SeatReservationDto> tickets);
+
+    @PostMapping("/admin/events/{eventId}/increaseSeats")
+    void increaseBookedSeats(@PathVariable Long eventId, @RequestBody List<SeatReservationDto> tickets);
 }
