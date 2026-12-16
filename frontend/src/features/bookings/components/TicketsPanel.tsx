@@ -63,7 +63,7 @@ export function TicketsPanel({
     setError(null)
     setSubmitting(true)
     try {
-      const result = await bookingsApi.create(token, {
+      const res = await bookingsApi.create(token, {
         eventId: event.id,
         tickets: selectedTiers.map(({ tier, quantity }) => ({
           ticketType: tier.type,
@@ -71,14 +71,19 @@ export function TicketsPanel({
           price: Number(tier.price),
         })),
       })
-      setBooking(result)
+      setBooking(res.data)
       setQuantities({})
-      toast.success('Event booked successfully.')
+      if (res.success && res.data.status === 'PAYMENT_SUCCESS') {
+        toast.success(res.message)
+      } else {
+        toast.info(res.message)
+      }
       onBooked?.()
     } catch (err) {
       const message =
         err instanceof ApiError ? err.message : 'Could not complete your booking. Please try again.'
       setError(message)
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }
