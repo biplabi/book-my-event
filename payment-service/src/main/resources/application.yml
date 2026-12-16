@@ -14,3 +14,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: update
+
+# Spring fills these from the environment variables set in docker-compose.
+# Your Java code reads them with @Value("${razorpay.key-id}").
+razorpay:
+  key-id: ${RAZORPAY_KEY_ID}
+  key-secret: ${RAZORPAY_KEY_SECRET}
