@@ -3,6 +3,7 @@ package com.bookmyevent.booking_service.controller;
 import com.bookmyevent.booking_service.requestDto.BookingRequestDto;
 import com.bookmyevent.booking_service.responseDto.ApiResponse;
 import com.bookmyevent.booking_service.responseDto.BookingResponseDto;
+import com.bookmyevent.booking_service.responseDto.CheckoutResponseDto;
 import com.bookmyevent.booking_service.security.JwtUtil;
 import com.bookmyevent.booking_service.service.BookingService;
 import jakarta.validation.Valid;
@@ -28,7 +29,7 @@ public class BookingController {
         String token = authHeader.substring(7);
         Long userId = jwtUtil.extractUserId(token);
 
-        BookingResponseDto responseDto = bookingService.bookEvent(requestDto, userId);
+        CheckoutResponseDto responseDto = bookingService.CheckoutResponseDto(requestDto, userId);
 
         return switch (responseDto.getStatus()) {
             case PAYMENT_SUCCESS -> ResponseEntity.status(HttpStatus.CREATED)
