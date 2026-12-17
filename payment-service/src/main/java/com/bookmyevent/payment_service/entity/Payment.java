@@ -31,6 +31,8 @@ public class Payment {
     @Enumerated(EnumType.STRING)
     private PaymentStatus paymentStatus;
     private LocalDateTime createdAt;
+    private String razorpayOrderId; // Razorpay's bill number for this payment
+    private String razorpayPaymentId; // filled later, after the user pays
 
     @PrePersist
     public void prePersist() {

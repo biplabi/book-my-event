@@ -1,4 +1,4 @@
-package com.bookmyevent.payment_service.requestDto;
+package com.bookmyevent.booking_service.requestDto;
 
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
-public class PaymentRequestDto {
+public class CreateOrderRequestDto {
     @NotNull(message = "Booking id is required")
     private Long bookingId;
     @NotNull(message = "Booking amount is required")

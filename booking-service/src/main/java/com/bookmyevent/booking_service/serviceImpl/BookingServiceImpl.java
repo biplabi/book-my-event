@@ -9,10 +9,7 @@ import com.bookmyevent.booking_service.exception.ResourceNotFoundException;
 import com.bookmyevent.booking_service.feign.EventServiceClient;
 import com.bookmyevent.booking_service.feign.PaymentServiceClient;
 import com.bookmyevent.booking_service.repository.BookingRepository;
-import com.bookmyevent.booking_service.requestDto.BookingRequestDto;
-import com.bookmyevent.booking_service.requestDto.PaymentRequestDto;
-import com.bookmyevent.booking_service.requestDto.SeatReservationDto;
-import com.bookmyevent.booking_service.requestDto.TicketRequestDto;
+import com.bookmyevent.booking_service.requestDto.*;
 import com.bookmyevent.booking_service.responseDto.*;
 import com.bookmyevent.booking_service.service.BookingService;
 import feign.FeignException;
@@ -40,7 +37,7 @@ public class BookingServiceImpl implements BookingService {
     private BookingRepository bookingRepository;
 
     @Override
-    public BookingResponseDto bookEvent(BookingRequestDto requestDto, Long userId) {
+    public CheckoutResponseDto CheckoutResponseDto(BookingRequestDto requestDto, Long userId) {
         EventResponseDto event = validateBookingRequestDto(requestDto);
         Booking booking = Booking.builder()
                 .userId(userId)
@@ -62,29 +59,51 @@ public class BookingServiceImpl implements BookingService {
             log.warn("The seat reservation failed for booking id: " + booking.getId(), ex);
             booking.setStatus(BookingStatus.SEAT_CONFLICT);
             booking = bookingRepository.save(booking);
-            return modelMapper.map(booking, BookingResponseDto.class);   // no payment
+            throw new BookingNotAllowedException("Seats are no longer available!");
         }
 
-        PaymentResponseDto paymentResonseDto = initiatePayment(booking);
-        if(null == paymentResonseDto) {
-            // unknown outcome (timeout/5xx): keep seats held, leave PAYMENT_PENDING for reconciliation
-            log.warn("Payment outcome is unknown for booking id: " + booking.getId());
-        } else if ("SUCCESS".equals(paymentResonseDto.getPaymentStatus())) {
-            booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
-            booking.setPaymentReference(paymentResonseDto.getTransactionId());
-            booking = bookingRepository.save(booking);
-            return modelMapper.map(booking, BookingResponseDto.class);
-        } else {
+        try {
+            OrderResponseDto orderResponse = paymentServiceClient.createRazorpayOrder(
+              new CreateOrderRequestDto(booking.getId(), booking.getTotalAmount(), userId)
+            ).getData();
+
+            return CheckoutResponseDto.builder()
+                    .bookingId(booking.getId())
+                    .status(booking.getStatus())
+                    .orderId(orderResponse.getOrderId())
+                    .amount(orderResponse.getAmount())
+                    .currency(orderResponse.getCurrency())
+                    .keyId(orderResponse.getKeyId())
+                    .build();
+        } catch (FeignException ex) {
+            log.error("Order creation failed for booking id: {}", booking.getId(), ex);
             booking.setStatus(BookingStatus.PAYMENT_FAILED);
+            bookingRepository.save(booking);
             try {
                 eventServiceClient.increaseBookedSeats(requestDto.getEventId(), seats);
-            } catch (Exception ex) {
-                log.warn("Seat release failed for booking id: " + booking.getId(), ex);
+            } catch (Exception releaseEx) {
+                log.warn("Seat release failed for booking id: {}", booking.getId(), releaseEx);
             }
+            throw new BookingNotAllowedException("Payment order creation failed. Please try again.");
         }
 
-        booking = bookingRepository.save(booking);
-        return modelMapper.map(booking, BookingResponseDto.class);
+//        PaymentResponseDto paymentResonseDto = initiatePayment(booking);
+//        if(null == paymentResonseDto) {
+//            // unknown outcome (timeout/5xx): keep seats held, leave PAYMENT_PENDING for reconciliation
+//            log.warn("Payment outcome is unknown for booking id: " + booking.getId());
+//        } else if ("SUCCESS".equals(paymentResonseDto.getPaymentStatus())) {
+//            booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
+//            booking.setPaymentReference(paymentResonseDto.getTransactionId());
+//            booking = bookingRepository.save(booking);
+//            return modelMapper.map(booking, BookingResponseDto.class);
+//        } else {
+//            booking.setStatus(BookingStatus.PAYMENT_FAILED);
+//            try {
+//                eventServiceClient.increaseBookedSeats(requestDto.getEventId(), seats);
+//            } catch (Exception ex) {
+//                log.warn("Seat release failed for booking id: " + booking.getId(), ex);
+//            }
+//        }
     }
 
     @Override
