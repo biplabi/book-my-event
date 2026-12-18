@@ -23,7 +23,7 @@ public class BookingController {
     private BookingService bookingService;
 
     @PostMapping
-    public ResponseEntity<ApiResponse<BookingResponseDto>> bookEvent(
+    public ResponseEntity<ApiResponse<CheckoutResponseDto>> bookEvent(
             @RequestBody @Valid BookingRequestDto requestDto,
             @RequestHeader("Authorization") String authHeader) {
         String token = authHeader.substring(7);

@@ -77,13 +77,7 @@ public class BookingServiceImpl implements BookingService {
                     .build();
         } catch (FeignException ex) {
             log.error("Order creation failed for booking id: {}", booking.getId(), ex);
-            booking.setStatus(BookingStatus.PAYMENT_FAILED);
-            bookingRepository.save(booking);
-            try {
-                eventServiceClient.increaseBookedSeats(requestDto.getEventId(), seats);
-            } catch (Exception releaseEx) {
-                log.warn("Seat release failed for booking id: {}", booking.getId(), releaseEx);
-            }
+            failAndRelease(booking);
             throw new BookingNotAllowedException("Payment order creation failed. Please try again.");
         }
 
@@ -167,13 +161,32 @@ public class BookingServiceImpl implements BookingService {
         }
     }
 
+    private Booking failAndRelease(Booking booking) {
+        booking.setStatus(BookingStatus.PAYMENT_FAILED);
+        booking = bookingRepository.save(booking);
+        try {
+            eventServiceClient.increaseBookedSeats(booking.getEventId(), toReservationDtoFromEntity(booking.getTickets()));
+        } catch (Exception ex) {
+            log.error("Seat release failed for booking id: {}", booking.getId(), ex);
+        }
+        return booking;
+    }
+
     private List<SeatReservationDto> toReservationDto(List<TicketRequestDto> tickets) {
         return tickets.stream()
-                .map(ticket -> {
-                    return SeatReservationDto.builder()
-                            .type(ticket.getTicketType())
-                            .quantity(ticket.getQuantity())
-                            .build();
-                }).toList();
+                .map(ticket -> SeatReservationDto.builder()
+                        .type(ticket.getTicketType())
+                        .quantity(ticket.getQuantity())
+                        .build())
+                .toList();
+    }
+
+    private List<SeatReservationDto> toReservationDtoFromEntity(List<Ticket> tickets) {
+        return tickets.stream()
+                .map(ticket -> SeatReservationDto.builder()
+                        .type(ticket.getTicketType())
+                        .quantity(ticket.getQuantity())
+                        .build())
+                .toList();
     }
 }
