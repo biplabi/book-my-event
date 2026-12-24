@@ -1,32 +1,51 @@
-# React + TypeScript + Vite
+# Book My Event: frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React 19, TypeScript, Vite, Tailwind CSS v4 and React Router 7.
 
-Currently, two official plugins are available:
+## Setup
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+Requires Node.js 20.19+ or 22.12+, and the backend services running.
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+npm ci
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+The app is served at http://localhost:5173.
+
+## Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the dev server |
+| `npm run build` | Type check and build for production |
+| `npm run preview` | Serve the production build locally |
+| `npm run typecheck` | Type check only |
+| `npm run lint` | Lint with oxlint |
+| `npm run format` | Format with Prettier |
+
+## Configuration
+
+The defaults work for a local setup. To change them, copy `.env.example` to `.env.local`.
+
+The backend services have no CORS configuration, so the dev server proxies API calls:
+
+| Path | Service | Default target |
+|---|---|---|
+| `/api` | user-service | `http://localhost:8081` |
+| `/event-service` | event-service | `http://localhost:8082` |
+| `/booking-service` | booking-service | `http://localhost:8083` |
+
+## Project layout
+
+| Folder | Contents |
+|---|---|
+| `src/app` | Router, route guards, providers |
+| `src/pages` | Customer pages |
+| `src/features/<feature>` | Feature modules: API calls, components, pages, schemas, types |
+| `src/components/ui` | Shared UI components |
+| `src/lib` | Shared utilities |
+| `src/hooks` | Shared hooks |
+| `src/config` | Environment and route paths |
+
+Each page is loaded on demand, so customers never download the admin pages.
