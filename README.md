@@ -37,7 +37,7 @@ services:
       RAZORPAY_KEY_SECRET: <your test key secret>
 ```
 
-Do not commit this file.
+The file holds secrets, so it is git-ignored.
 
 ### 2. Start the backend
 
