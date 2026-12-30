@@ -1,6 +1,7 @@
 package com.bookmyevent.payment_service.controller;
 
 import com.bookmyevent.payment_service.requestDto.CreateOrderRequestDto;
+import com.bookmyevent.payment_service.requestDto.VerifyPaymentRequestDto;
 import com.bookmyevent.payment_service.responseDto.ApiResponse;
 import com.bookmyevent.payment_service.responseDto.OrderResponseDto;
 import com.bookmyevent.payment_service.responseDto.PaymentResponseDto;
@@ -17,16 +18,17 @@ public class PaymentController {
     @Autowired
     private PaymentService paymentService;
 
-    @PostMapping("/initiate")
-    public ResponseEntity<ApiResponse<PaymentResponseDto>> initiatePayment(@RequestBody @Valid CreateOrderRequestDto requestDto) {
-        PaymentResponseDto responseDto = paymentService.initiatePayment(requestDto);
-        return ResponseEntity.ok(new ApiResponse<>(true, "Payment processed successfully!", responseDto));
-    }
-
     @PostMapping("/create-order")
     public ResponseEntity<ApiResponse<OrderResponseDto>> createRazorpayOrder(@RequestBody @Valid CreateOrderRequestDto requestDto) {
         OrderResponseDto responseDto = paymentService.createRazorpayOrder(requestDto);
 
         return ResponseEntity.ok(new ApiResponse<>(true, "Order created successfully!", responseDto));
+    }
+
+    @PostMapping("/verify")
+    public ResponseEntity<ApiResponse<PaymentResponseDto>> verifyPayment(@RequestBody @Valid VerifyPaymentRequestDto requestDto) {
+        PaymentResponseDto responseDto = paymentService.verifyPayment(requestDto);
+        boolean ok = "SUCCESS".equals(responseDto.getPaymentStatus());
+        return ResponseEntity.ok(new ApiResponse<>(true, "Payment validated", responseDto));
     }
 }

@@ -37,7 +37,7 @@ public class BookingServiceImpl implements BookingService {
     private BookingRepository bookingRepository;
 
     @Override
-    public CheckoutResponseDto CheckoutResponseDto(BookingRequestDto requestDto, Long userId) {
+    public CheckoutResponseDto bookEvent(BookingRequestDto requestDto, Long userId) {
         EventResponseDto event = validateBookingRequestDto(requestDto);
         Booking booking = Booking.builder()
                 .userId(userId)
@@ -80,25 +80,34 @@ public class BookingServiceImpl implements BookingService {
             failAndRelease(booking);
             throw new BookingNotAllowedException("Payment order creation failed. Please try again.");
         }
-
-//        PaymentResponseDto paymentResonseDto = initiatePayment(booking);
-//        if(null == paymentResonseDto) {
-//            // unknown outcome (timeout/5xx): keep seats held, leave PAYMENT_PENDING for reconciliation
-//            log.warn("Payment outcome is unknown for booking id: " + booking.getId());
-//        } else if ("SUCCESS".equals(paymentResonseDto.getPaymentStatus())) {
-//            booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
-//            booking.setPaymentReference(paymentResonseDto.getTransactionId());
-//            booking = bookingRepository.save(booking);
-//            return modelMapper.map(booking, BookingResponseDto.class);
-//        } else {
-//            booking.setStatus(BookingStatus.PAYMENT_FAILED);
-//            try {
-//                eventServiceClient.increaseBookedSeats(requestDto.getEventId(), seats);
-//            } catch (Exception ex) {
-//                log.warn("Seat release failed for booking id: " + booking.getId(), ex);
-//            }
-//        }
     }
+
+    @Override
+    public BookingResponseDto confirmBooking(VerifyPaymentRequestDto requestDto, Long userId) {
+        // Another user's booking is reported as missing, so its existence isn't revealed.
+        Booking booking = bookingRepository.findById(requestDto.getBookingId())
+                .filter(found -> found.getUserId().equals(userId))
+                .orElseThrow( () -> new ResourceNotFoundException("Booking not found with id: " + requestDto.getBookingId()));
+
+        PaymentResponseDto responseDto;
+        try{
+            responseDto = paymentServiceClient.verifyPayment(requestDto).getData();
+        } catch (FeignException ex) {
+            log.error("Verify failed for booking id: {}", requestDto.getBookingId(), ex);
+            return modelMapper.map(booking, BookingResponseDto.class);   // unknown: stays PENDING
+        }
+
+        if ("SUCCESS".equals(responseDto.getPaymentStatus())) {
+            booking.setStatus(BookingStatus.PAYMENT_SUCCESS);
+            booking.setPaymentReference(responseDto.getTransactionId());
+            booking = bookingRepository.save(booking);
+        } else {
+            booking.setStatus(BookingStatus.PAYMENT_FAILED);
+        }
+
+        return modelMapper.map(booking, BookingResponseDto.class);
+    }
+
 
     @Override
     public List<BookingResponseDto> getAllBookings() {
