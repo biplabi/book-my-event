@@ -13,6 +13,7 @@ import com.bookmyevent.payment_service.service.PaymentService;
 import com.razorpay.Order;
 import com.razorpay.RazorpayClient;
 import com.razorpay.RazorpayException;
+import com.razorpay.Utils;
 import org.json.JSONObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -84,7 +85,7 @@ public class PaymentServiceImpl implements PaymentService {
             attrs.put("razorpay_order_id", requestDto.getRazorpayOrderId());
             attrs.put("razorpay_payment_id", requestDto.getRazorpayPaymentId());
             attrs.put("razorpay_signature", requestDto.getRazorpaySignature());
-            valid = PaymentUtil.verifyPaymentSignature(attrs, keySecret);
+            valid = Utils.verifyPaymentSignature(attrs, keySecret);
         } catch (RazorpayException ex) {
             valid = false;
         }

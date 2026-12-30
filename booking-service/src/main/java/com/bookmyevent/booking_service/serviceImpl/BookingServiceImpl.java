@@ -102,7 +102,7 @@ public class BookingServiceImpl implements BookingService {
             booking.setPaymentReference(responseDto.getTransactionId());
             booking = bookingRepository.save(booking);
         } else {
-            booking.setStatus(BookingStatus.PAYMENT_FAILED);
+            failAndRelease(booking);
         }
 
         return modelMapper.map(booking, BookingResponseDto.class);
@@ -171,6 +171,13 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private Booking failAndRelease(Booking booking) {
+        int updated = bookingRepository.changeStatus(
+                booking.getId(), BookingStatus.PAYMENT_PENDING, BookingStatus.PAYMENT_FAILED
+        );
+        if(updated == 0) {
+            log.info("Skipping seat release for booking id: {}, status: {}", booking.getId(), booking.getStatus());
+            return booking;
+        }
         booking.setStatus(BookingStatus.PAYMENT_FAILED);
         booking = bookingRepository.save(booking);
         try {
