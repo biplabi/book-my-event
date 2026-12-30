@@ -1,6 +1,7 @@
 package com.bookmyevent.booking_service.controller;
 
 import com.bookmyevent.booking_service.requestDto.BookingRequestDto;
+import com.bookmyevent.booking_service.requestDto.VerifyPaymentRequestDto;
 import com.bookmyevent.booking_service.responseDto.ApiResponse;
 import com.bookmyevent.booking_service.responseDto.BookingResponseDto;
 import com.bookmyevent.booking_service.responseDto.CheckoutResponseDto;
@@ -29,13 +30,31 @@ public class BookingController {
         String token = authHeader.substring(7);
         Long userId = jwtUtil.extractUserId(token);
 
-        CheckoutResponseDto responseDto = bookingService.CheckoutResponseDto(requestDto, userId);
+        CheckoutResponseDto responseDto = bookingService.bookEvent(requestDto, userId);
 
         return switch (responseDto.getStatus()) {
             case PAYMENT_SUCCESS -> ResponseEntity.status(HttpStatus.CREATED)
                     .body(new ApiResponse<>(true, "Event booked successfully!", responseDto));
             case SEAT_CONFLICT -> ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(new ApiResponse<>(false, "Seats are no longer available.", responseDto));
+            case PAYMENT_FAILED -> ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED)
+                    .body(new ApiResponse<>(false, "Payment failed. Please try again.", responseDto));
+            default -> ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .body(new ApiResponse<>(true, "Payment is being processed.", responseDto));
+        };
+    }
+
+    @PostMapping("/verify")
+    public ResponseEntity<ApiResponse<BookingResponseDto>> confirmBooking(
+            @RequestBody @Valid VerifyPaymentRequestDto requestDto,
+            @RequestHeader("Authorization") String authHeader) {
+        Long userId = jwtUtil.extractUserId(authHeader.substring(7));
+
+        BookingResponseDto responseDto = bookingService.confirmBooking(requestDto, userId);
+
+        return switch (responseDto.getStatus()) {
+            case PAYMENT_SUCCESS -> ResponseEntity.ok(
+                    new ApiResponse<>(true, "Event booked successfully!", responseDto));
             case PAYMENT_FAILED -> ResponseEntity.status(HttpStatus.PAYMENT_REQUIRED)
                     .body(new ApiResponse<>(false, "Payment failed. Please try again.", responseDto));
             default -> ResponseEntity.status(HttpStatus.ACCEPTED)
