@@ -1,16 +1,13 @@
 import { motion } from 'framer-motion'
-import { CheckCircle2, Minus, Plus } from 'lucide-react'
+import { Minus, Plus } from 'lucide-react'
 import { useState } from 'react'
-import { toast } from 'sonner'
 import { Alert } from '@/components/ui/Alert'
 import { Button } from '@/components/ui/Button'
-import { useAuth } from '@/features/auth/hooks/useAuth'
 import type { EventSummary, TicketType } from '@/features/events/types'
 import { formatPrice, lowestPrice, seatsLeft } from '@/features/events/utils/format'
-import { ApiError } from '@/lib/api-client'
 import { cn } from '@/lib/cn'
-import { bookingsApi } from '../api/bookings.api'
-import type { Booking } from '../types'
+import { useCheckout } from '../hooks/useCheckout'
+import { CheckoutStatus } from './CheckoutStatus'
 
 const ease = [0.22, 1, 0.36, 1] as const
 
@@ -20,18 +17,10 @@ const tierLabels: Record<TicketType['type'], string> = {
   VIP: 'VIP',
 }
 
-export function TicketsPanel({
-  event,
-  onBooked,
-}: {
-  event: EventSummary
-  onBooked?: () => void
-}) {
-  const { token } = useAuth()
+export function TicketsPanel({ event, onBooked }: { event: EventSummary; onBooked?: () => void }) {
   const [quantities, setQuantities] = useState<Partial<Record<TicketType['type'], number>>>({})
-  const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [booking, setBooking] = useState<Booking | null>(null)
+  const checkout = useCheckout({ eventName: event.name, onBookingChange: onBooked })
+  const submitting = checkout.state.step === 'starting'
 
   const tiers = [...event.ticketTypes].sort((a, b) => Number(a.price) - Number(b.price))
   const price = lowestPrice(event)
@@ -51,83 +40,36 @@ export function TicketsPanel({
   )
 
   function updateQuantity(type: TicketType['type'], delta: number, max: number) {
-    setError(null)
+    checkout.clearError()
     setQuantities((prev) => {
       const next = Math.min(max, Math.max(0, (prev[type] ?? 0) + delta))
       return { ...prev, [type]: next }
     })
   }
 
-  async function handleBook() {
-    if (!token || totalTickets === 0 || submitting) return
-    setError(null)
-    setSubmitting(true)
-    try {
-      const res = await bookingsApi.create(token, {
-        eventId: event.id,
-        tickets: selectedTiers.map(({ tier, quantity }) => ({
-          ticketType: tier.type,
-          quantity,
-          price: Number(tier.price),
-        })),
-      })
-      setBooking(res.data)
-      setQuantities({})
-      if (res.success && res.data.status === 'PAYMENT_SUCCESS') {
-        toast.success(res.message)
-      } else {
-        toast.info(res.message)
-      }
-      onBooked?.()
-    } catch (err) {
-      const message =
-        err instanceof ApiError ? err.message : 'Could not complete your booking. Please try again.'
-      setError(message)
-      toast.error(message)
-    } finally {
-      setSubmitting(false)
-    }
+  function handleBook() {
+    if (totalTickets === 0) return
+    checkout.start({
+      eventId: event.id,
+      tickets: selectedTiers.map(({ tier, quantity }) => ({
+        ticketType: tier.type,
+        quantity,
+        price: Number(tier.price),
+      })),
+    })
   }
 
-  if (booking) {
+  if (checkout.state.step !== 'idle' && checkout.state.step !== 'starting') {
     return (
-      <div className="rounded-2xl border border-paper/10 bg-ink-900 p-5">
-        <div className="flex items-start gap-3">
-          <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-400" aria-hidden />
-          <div className="min-w-0">
-            <h2 className="font-display text-[28px] leading-none text-paper">Booking confirmed</h2>
-            <p className="mt-1.5 text-sm text-paper/60">
-              Booking #{booking.id} · {booking.status}
-            </p>
-          </div>
-        </div>
-
-        <dl className="mt-5 space-y-2 border-t border-paper/10 pt-4 text-sm">
-          <div className="flex items-center justify-between gap-3">
-            <dt className="text-paper/55">Total paid</dt>
-            <dd className="font-semibold text-paper tabular-nums">
-              {Number(booking.totalAmount) === 0
-                ? 'Free'
-                : formatPrice(Number(booking.totalAmount))}
-            </dd>
-          </div>
-          {booking.paymentReference && (
-            <div className="flex items-center justify-between gap-3">
-              <dt className="text-paper/55">Reference</dt>
-              <dd className="font-mono text-xs text-paper/80">{booking.paymentReference}</dd>
-            </div>
-          )}
-        </dl>
-
-        <Button
-          type="button"
-          variant="secondary"
-          className="mt-5 w-full"
-          onClick={() => setBooking(null)}
-        >
-          Book more tickets
-        </Button>
-      </div>
+      <CheckoutStatus
+        state={checkout.state}
+        onResume={checkout.resume}
+        onRecheck={checkout.recheck}
+        onReset={() => {
+          setQuantities({})
+          checkout.reset()
+        }}
+      />
     )
   }
 
@@ -232,7 +174,7 @@ export function TicketsPanel({
         </ul>
       )}
 
-      {error && <Alert className="mt-4">{error}</Alert>}
+      {checkout.error && <Alert className="mt-4">{checkout.error}</Alert>}
 
       {tiers.length > 0 && seats > 0 && (
         <div className="mt-5 space-y-3 border-t border-paper/10 pt-4">

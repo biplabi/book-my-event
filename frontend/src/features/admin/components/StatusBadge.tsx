@@ -24,6 +24,7 @@ const bookingStatus: Record<BookingStatus, { label: string; tone: Tone }> = {
   PAYMENT_PENDING: { label: 'Pending', tone: 'warn' },
   PAYMENT_SUCCESS: { label: 'Paid', tone: 'solid' },
   PAYMENT_FAILED: { label: 'Failed', tone: 'bad' },
+  SEAT_CONFLICT: { label: 'Seat conflict', tone: 'bad' },
   CANCELLED: { label: 'Cancelled', tone: 'muted' },
   REFUNDED: { label: 'Refunded', tone: 'muted' },
 }

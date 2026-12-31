@@ -1,4 +1,5 @@
 // Mirrors the admin-facing DTOs of event-, booking- and user-service.
+import type { BookingStatus } from '@/features/bookings/types'
 import type {
   Address,
   EventCategory,
@@ -57,8 +58,7 @@ export interface CreateEventRequest {
   ticketTypes: { type: TicketTier; price: number; seatCount: number }[]
 }
 
-export type BookingStatus =
-  'CREATED' | 'PAYMENT_PENDING' | 'PAYMENT_SUCCESS' | 'PAYMENT_FAILED' | 'CANCELLED' | 'REFUNDED'
+export type { BookingStatus }
 
 export interface Booking {
   id: number

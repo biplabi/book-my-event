@@ -90,7 +90,7 @@ export function EventDetailsPage() {
           ) : event.status === 'error' ? (
             <Alert>We couldn&apos;t load this event. Please try again.</Alert>
           ) : (
-            <EventDetails event={event.data} onBooked={event.reload} />
+            <EventDetails event={event.data} onBooked={event.refresh} />
           )}
         </div>
       </main>
